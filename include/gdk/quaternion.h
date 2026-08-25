@@ -3,6 +3,7 @@
 #ifndef GDK_MATH_QUATERNION_H
 #define GDK_MATH_QUATERNION_H
 
+#include <gdk/math_concepts.h>
 #include <gdk/storage.inl> // varies by implementation
 
 #include <gdk/math_constants.h>
@@ -14,9 +15,13 @@
 #include <stdexcept>
 #include <type_traits>
 
+#ifndef GDK_MATH_FAST_TRANSCENDENTALS
+#define GDK_MATH_FAST_TRANSCENDENTALS 0
+#endif
+
 namespace gdk {
     /// \brief Used to represent 3d rotations 
-    template<typename component_type_param = float>
+    template<floating_point_component component_type_param = float>
     class quaternion final : public quaternion_storage<component_type_param> {
     public:
         using component_type = component_type_param;
@@ -26,8 +31,6 @@ namespace gdk {
         using quaternion_storage<component_type_param>::z;
         using quaternion_storage<component_type_param>::w;
 
-        static_assert(std::is_floating_point<component_type>::value, 
-            "component_type must be a floating point type");
 
         //! unit length copy. 
         [[nodiscard]] quaternion<component_type> normalized() const;
@@ -70,7 +73,6 @@ namespace gdk {
         [[nodiscard]] constexpr quaternion<component_type> operator-() const;
 
         //! the negation of operator==
-        [[nodiscard]] constexpr bool operator!=(const quaternion<component_type> &other) const;
 
         //! construct from euler angles, in radians. YXZ 
         constexpr explicit quaternion(const vector3<component_type> &aEulerAngles);
@@ -95,6 +97,8 @@ namespace gdk {
     };
 
     //! spherical linear interpolation: constant angular velocity along the shorter arc
+    ///
+    /// Interpolates for t in [0, 1] and extrapolates along the same great circle outside it.
     template <typename component_type>
     [[nodiscard]] quaternion<component_type> slerp(const quaternion<component_type> &a,
         const quaternion<component_type> &b, const component_type t);
