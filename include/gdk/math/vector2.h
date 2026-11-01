@@ -61,7 +61,6 @@ namespace gdk::math {
         //! a unit length copy. Zero for an effectively-zero vector, matching normalize().
         [[nodiscard]] vector2<component_type> normal() const requires std::floating_point<component_type>;
 
-        //! normalize the vector
         vector2<component_type> &normalize() requires std::floating_point<component_type>;
 
         //! the angle between two directions, in radians, on [0, pi]. Zero for a zero-length operand.
