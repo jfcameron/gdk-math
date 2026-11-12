@@ -46,6 +46,9 @@ namespace gdk::math {
         //! determinant of the upper-left 3x3. Negative means the basis is mirrored.
         [[nodiscard]] constexpr component_type basis_determinant() const;
 
+        //! the signed determinant of what is left without one column and one row
+        [[nodiscard]] constexpr component_type cofactor(const order_type aColumn, const order_type aRow) const;
+
     public:
         //! write one element. **Column first, row second.** Unchecked: each must be less than order.
         constexpr void set(const order_type aX, const order_type aY, const component_type aValue);

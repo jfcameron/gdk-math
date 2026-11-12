@@ -466,3 +466,138 @@ TEMPLATE_LIST_TEST_CASE("matrix4x4 decomposition with a zero scale axis", "[matr
         REQUIRE_THROWS_AS(m.set_scale({1, 1, 1}), std::domain_error);
     }
 }
+
+TEMPLATE_LIST_TEST_CASE("matrix4x4 determinant and inverse of a general matrix", "[matrix4x4]", type::floating_point)
+{
+    using mat_type = matrix4x4<TestType>;
+
+    mat_type m;
+    m.set(2, 0, 1, 3,
+          1, 3, 0, 2,
+          0, 1, 4, 1,
+          3, 2, 1, 5);
+
+    SECTION("the determinant")
+    {
+        REQUIRE(m.determinant() == Approx(5.0).margin(1e-4));
+    }
+
+    SECTION("the inverse")
+    {
+        const std::array<double, 16> expected{
+             8.6,  4.8, -0.4, -7.0,
+             1.0,  1.0,  0.0, -1.0,
+             1.2,  0.6,  0.2, -1.0,
+            -5.8, -3.4,  0.2,  5.0};
+
+        const auto inverse = m.inversed();
+
+        for (std::size_t column = 0; column < 4; ++column)
+            for (std::size_t row = 0; row < 4; ++row)
+                REQUIRE(inverse.get(column, row) == Approx(expected[column * 4 + row]).margin(1e-3));
+    }
+
+    SECTION("a repeated column is singular")
+    {
+        mat_type repeated;
+        repeated.set(1, 2, 3, 4,
+                     1, 2, 3, 4,
+                     0, 1, 0, 2,
+                     5, 0, 1, 1);
+
+        REQUIRE(repeated.determinant() == 0);
+        REQUIRE_THROWS_AS(repeated.inverse(), std::domain_error);
+    }
+}
+
+TEMPLATE_LIST_TEST_CASE("matrix4x4 rotation and the quaternion's sign and length", "[matrix4x4]", type::floating_point)
+{
+    using mat_type = matrix4x4<TestType>;
+    using quat_type = quaternion<TestType>;
+
+    const auto unit = [](const TestType aX, const TestType aY, const TestType aZ, const TestType aW) {
+        const auto length = std::sqrt(aX * aX + aY * aY + aZ * aZ + aW * aW);
+
+        return quat_type(aX / length, aY / length, aZ / length, aW / length);
+    };
+
+    const auto require_rotation = [](const quat_type &aGiven, const quat_type &aExpected) {
+        mat_type m;
+        m.set_rotation_and_scale(aGiven, vector3<TestType>(1, 1, 1));
+
+        const auto actual = m.rotation();
+
+        REQUIRE(actual.x == Approx(aExpected.x).margin(1e-4));
+        REQUIRE(actual.y == Approx(aExpected.y).margin(1e-4));
+        REQUIRE(actual.z == Approx(aExpected.z).margin(1e-4));
+        REQUIRE(actual.w == Approx(aExpected.w).margin(1e-4));
+    };
+
+    const auto negated = [](const quat_type &aQ) {
+        return quat_type(-aQ.x, -aQ.y, -aQ.z, -aQ.w);
+    };
+
+    SECTION("w is kept positive while the diagonal sums above zero")
+    {
+        const auto q = unit(0.1f, -0.2f, 0.3f, 0.9f);
+
+        require_rotation(q, q);
+        require_rotation(negated(q), q);
+    }
+
+    SECTION("w is kept positive even where x is the larger")
+    {
+        const auto q = unit(-0.82f, 0, 0, 0.57f);
+
+        require_rotation(q, q);
+        require_rotation(negated(q), q);
+    }
+
+    SECTION("below that, the largest of x, y and z is kept positive")
+    {
+        for (const auto &q : {unit(0.9f, 0.1f, -0.2f, -0.3f), unit(0.1f, 0.9f, -0.2f, -0.3f),
+            unit(0.1f, -0.2f, 0.9f, -0.3f)}) {
+            require_rotation(q, q);
+            require_rotation(negated(q), q);
+        }
+    }
+
+    SECTION("x and y tied goes to y")
+    {
+        const auto q = unit(1, 1, 0, 0);
+
+        require_rotation(q, q);
+        require_rotation(negated(q), q);
+    }
+
+    SECTION("a quaternion's length does not change the rotation")
+    {
+        const auto q = unit(0.3f, -0.5f, 0.2f, 0.7f);
+        const vector3<TestType> scale(2, 3, 4);
+
+        mat_type expected;
+        expected.set_rotation_and_scale(q, scale);
+
+        mat_type actual;
+        actual.set_rotation_and_scale(q * TestType(3), scale);
+
+        for (std::size_t column = 0; column < 3; ++column)
+            for (std::size_t row = 0; row < 3; ++row)
+                REQUIRE(actual.get(column, row) == Approx(expected.get(column, row)).margin(1e-4));
+    }
+
+    SECTION("the identity is exact, and leaves the last row and column alone")
+    {
+        mat_type m;
+        m.set_translation({1, 2, 3});
+        m.set_rotation_and_scale(quat_type::identity, {2, 3, 4});
+
+        REQUIRE(m.get(0, 0) == 2);
+        REQUIRE(m.get(1, 1) == 3);
+        REQUIRE(m.get(2, 2) == 4);
+        REQUIRE(m.get(1, 0) == 0);
+        REQUIRE(m.get(0, 3) == 0);
+        REQUIRE(m.get(3, 3) == 1);
+        REQUIRE(m.translation().z == 3);
+    }
+}
